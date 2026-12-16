@@ -29,6 +29,7 @@
   var APPS = {
     px:  { q: '?p=px', title: '木子李教育訓練' },
     stu: { q: '',      title: '木子李學員系統' },
+    sts: { q: '?stu=1', title: '木子李學員聯絡簿', app: 'stu' },
     mv:  { q: '',      title: '木子李動作庫' }
   };
   var ID_RE = /^AKfyc[A-Za-z0-9_-]{20,120}$/;
@@ -54,8 +55,8 @@
     return;
   }
 
-  var app = p.a, conf = APPS[app];
-  var h = '#a=' + app + '&id=' + p.id;
+  var key = p.a, conf = APPS[key], app = conf.app || key;
+  var h = '#a=' + key + '&id=' + p.id;
   if (ls) { try { ls.setItem('wrap:last', h); } catch (e) {} }
   if (location.hash !== h) { try { history.replaceState(null, '', h); } catch (e) {} }
   document.title = conf.title;

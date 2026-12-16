@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#3d2a1f">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<title>木子李</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #f7f3ec; }
+  body { font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; color: #3d2a1f; }
+  #f { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: #f7f3ec; }
+  #msg { padding: 40px 24px; font-size: 17px; line-height: 1.7; text-align: center; }
+</style>
+</head>
+<body>
+<div id="msg" hidden>請用老師給你的連結打開。</div>
+<script>
+(function () {
+  'use strict';
+  // 這一頁只是外殼：把木子李的 App 包在裡面，讓手機記得登入。
+  // 頁面裡沒有任何網址或資料，App 的網址只在書籤（#後面）。
+  var APPS = {
+    px:  { q: '?p=px', title: '木子李教育訓練' },
+    stu: { q: '',      title: '木子李學員系統' },
+    mv:  { q: '',      title: '木子李動作庫' }
+  };
+  var ID_RE = /^AKfyc[A-Za-z0-9_-]{20,120}$/;
+
+  function store() { try { return window.localStorage; } catch (e) { return null; } }
+  var ls = store();
+
+  function parse(h) {
+    var o = {};
+    String(h || '').replace(/^#/, '').split('&').forEach(function (kv) {
+      var i = kv.indexOf('=');
+      if (i > 0) o[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1));
+    });
+    return o;
+  }
+
+  var p = parse(location.hash);
+  if (!(p.a in APPS) || !ID_RE.test(p.id || '')) {
+    p = parse(ls ? ls.getItem('wrap:last') || '' : '');
+  }
+  if (!(p.a in APPS) || !ID_RE.test(p.id || '')) {
+    document.getElementById('msg').hidden = false;
+    return;
+  }
+
+  var app = p.a, conf = APPS[app];
+  var h = '#a=' + app + '&id=' + p.id;
+  if (ls) { try { ls.setItem('wrap:last', h); } catch (e) {} }
+  if (location.hash !== h) { try { history.replaceState(null, '', h); } catch (e) {} }
+  document.title = conf.title;
+
+  var pre = app + ':';
+  function all() {
+    var d = {};
+    if (!ls) return d;
+    for (var i = 0; i < ls.length; i++) {
+      var k = ls.key(i);
+      if (k && k.indexOf(pre) === 0) d[k.slice(pre.length)] = ls.getItem(k);
+    }
+    return d;
+  }
+
+  window.addEventListener('message', function (ev) {
+    var m = ev.data, o = '';
+    try { o = new URL(ev.origin).hostname; } catch (e) { return; }
+    if (new URL(ev.origin).protocol !== 'https:') return;
+    if (!/\.googleusercontent\.com$/.test(o)) return;
+    if (!m || typeof m !== 'object' || m.app !== app) return;
+    if (m.mz === 'ready') {
+      ev.source.postMessage({ mz: 'keep', app: app, d: all() }, ev.origin);
+    } else if (m.mz === 'save' && typeof m.k === 'string' && /^[A-Za-z0-9_]{1,40}$/.test(m.k)) {
+      if (!ls) return;
+      try {
+        if (typeof m.v === 'string' && m.v !== '' && m.v.length < 4000) ls.setItem(pre + m.k, m.v);
+        else ls.removeItem(pre + m.k);
+      } catch (e) {}
+    }
+  });
+
+  var f = document.createElement('iframe');
+  f.id = 'f';
+  f.title = conf.title;
+  f.allow = 'clipboard-write';
+  f.src = 'https://script.google.com/macros/s/' + p.id + '/exec' + conf.q;
+  document.body.appendChild(f);
+})();
+</script>
+</body>
+</html>

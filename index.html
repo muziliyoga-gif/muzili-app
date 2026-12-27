@@ -26,7 +26,7 @@
                 height: 40px; padding: 0 14px; cursor: pointer; white-space: nowrap; }
   #bar span { flex: 1; text-align: center; font-size: 15px; padding-right: 80px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pg { display: none; padding: calc(48px + env(safe-area-inset-top)) 24px 32px; max-width: 420px; margin: 0 auto; }
-  body.who #who, body.hub #hub { display: block; }
+  body.hub #hub { display: block; }
   .pg h1 { font-size: 24px; font-weight: 600; margin: 0 0 6px; letter-spacing: .08em; }
   .pg p { margin: 0 0 24px; color: #8a7363; font-size: 14px; line-height: 1.6; }
   .pg button { display: block; width: 100%; margin: 0 0 14px; padding: 20px 18px; border: 1px solid #e8dccb; border-radius: 14px;
@@ -38,12 +38,7 @@
 <body>
 <div id="msg" hidden>請用老師給你的連結打開。</div>
 <div id="bar"><button type="button" id="back">‹ 換 App</button><span id="bt"></span></div>
-<div class="pg" id="who"><h1>木子李</h1><p>第一次打開，請選你的身分。之後這支手機會記住。</p>
-  <button type="button" id="w-s">我是學生<small>看我的上課紀錄、聯絡簿</small></button>
-  <button type="button" id="w-t">我是老師<small>學員聯絡簿、動作庫、師資培訓</small></button>
-</div>
-<div class="pg" id="hub"><h1>木子李</h1><p>點一個進去。第一次要登入，之後這支手機會記住。</p><div id="hb"></div>
-  <button type="button" class="lnk" id="rechoose">我不是老師，重新選身分</button>
+<div class="pg" id="hub"><h1>木子李 老師專用</h1><p>點一個進去。第一次要登入，之後這支手機會記住。</p><div id="hb"></div>
 </div>
 <script>
 (function () {
@@ -163,22 +158,13 @@
 
   var back = document.getElementById('back');
   function show(cls) { close(); document.title = '木子李'; document.body.className = cls; }
-  function who() { put('wrap:role', ''); show('who'); }
   function hub() { show('hub'); }
-  function student() {
-    put('wrap:role', 's');
-    document.body.className = 'bar';
-    back.textContent = '‹ 重新選身分';
-    document.getElementById('bt').textContent = '學員聯絡簿';
-    open('sts', ids.sts);
-  }
   function app(k) {
     document.body.className = 'bar';
     back.textContent = '‹ 換 App';
     document.getElementById('bt').textContent = APPS[k].title;
     open(k, ids[k]);
   }
-  function teacher() { put('wrap:role', 't'); hub(); }
 
   var hb = document.getElementById('hb');
   TEACH.forEach(function (k) {
@@ -190,16 +176,10 @@
     b.addEventListener('click', function () { app(k); });
     hb.appendChild(b);
   });
-  document.getElementById('w-s').addEventListener('click', student);
-  document.getElementById('w-t').addEventListener('click', teacher);
-  document.getElementById('rechoose').addEventListener('click', who);
-  back.addEventListener('click', function () { if (get('wrap:role') === 's') who(); else hub(); });
-  if (!ids.sts) document.getElementById('w-s').style.display = 'none';
+  back.addEventListener('click', hub);
 
-  var role = get('wrap:role');
-  if (role === 's' && ids.sts) student();
-  else if (role === 't') teacher();
-  else who();
+  // The teacher QR always opens the three teacher apps; students use their own #a=sts QR.
+  hub();
 })();
 </script>
 </body>

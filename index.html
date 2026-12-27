@@ -23,34 +23,41 @@
          background: #3d2a1f; color: #fff7ec; align-items: center; z-index: 2; }
   body.bar #bar { display: flex; }
   #bar button { appearance: none; border: 0; background: transparent; color: #fff7ec; font: inherit; font-size: 15px;
-                height: 40px; padding: 0 14px; cursor: pointer; }
-  #bar span { flex: 1; text-align: center; font-size: 15px; padding-right: 64px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #hub { display: none; padding: calc(48px + env(safe-area-inset-top)) 24px 32px; max-width: 420px; margin: 0 auto; }
-  body.hub #hub { display: block; }
-  #hub h1 { font-size: 24px; font-weight: 600; margin: 0 0 6px; letter-spacing: .08em; }
-  #hub p { margin: 0 0 24px; color: #8a7363; font-size: 14px; line-height: 1.6; }
-  #hub button { display: block; width: 100%; margin: 0 0 14px; padding: 20px 18px; border: 1px solid #e8dccb; border-radius: 14px;
-                background: #fff; color: #3d2a1f; font: inherit; font-size: 19px; text-align: left; cursor: pointer; }
-  #hub button small { display: block; margin-top: 4px; font-size: 13px; color: #8a7363; }
+                height: 40px; padding: 0 14px; cursor: pointer; white-space: nowrap; }
+  #bar span { flex: 1; text-align: center; font-size: 15px; padding-right: 80px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pg { display: none; padding: calc(48px + env(safe-area-inset-top)) 24px 32px; max-width: 420px; margin: 0 auto; }
+  body.who #who, body.hub #hub { display: block; }
+  .pg h1 { font-size: 24px; font-weight: 600; margin: 0 0 6px; letter-spacing: .08em; }
+  .pg p { margin: 0 0 24px; color: #8a7363; font-size: 14px; line-height: 1.6; }
+  .pg button { display: block; width: 100%; margin: 0 0 14px; padding: 20px 18px; border: 1px solid #e8dccb; border-radius: 14px;
+               background: #fff; color: #3d2a1f; font: inherit; font-size: 19px; text-align: left; cursor: pointer; }
+  .pg button small { display: block; margin-top: 4px; font-size: 13px; color: #8a7363; }
+  .pg button.lnk { border: 0; background: transparent; padding: 10px 0; font-size: 14px; color: #8a7363; text-align: center; }
 </style>
 </head>
 <body>
 <div id="msg" hidden>請用老師給你的連結打開。</div>
-<div id="bar"><button type="button" id="home">‹ 換 App</button><span id="bt"></span></div>
-<div id="hub"><h1>木子李</h1><p>點一個進去。第一次要登入，之後這支手機會記住。</p><div id="hb"></div></div>
+<div id="bar"><button type="button" id="back">‹ 換 App</button><span id="bt"></span></div>
+<div class="pg" id="who"><h1>木子李</h1><p>第一次打開，請選你的身分。之後這支手機會記住。</p>
+  <button type="button" id="w-s">我是學生<small>看我的上課紀錄、聯絡簿</small></button>
+  <button type="button" id="w-t">我是老師<small>學員聯絡簿、動作庫、師資培訓</small></button>
+</div>
+<div class="pg" id="hub"><h1>木子李</h1><p>點一個進去。第一次要登入，之後這支手機會記住。</p><div id="hb"></div>
+  <button type="button" class="lnk" id="rechoose">我不是老師，重新選身分</button>
+</div>
 <script>
 (function () {
   'use strict';
   // 這一頁只是外殼：把木子李的 App 包在裡面，讓手機記得登入。
   // 頁面裡沒有任何網址或資料，App 的網址只在書籤（#後面）。
-  // 單一 App：#a=px&id=…　老師入口（三個 App）：#h=1&stu=…&mv=…&px=…
+  // 單一 App：#a=px&id=…　一個 QR 全部：#h=1&stu=…&mv=…（教育訓練跟動作庫同一個，可另給 px=…）
   var APPS = {
-    px:  { q: '?p=px',  title: '木子李教育訓練', label: '教育訓練', sub: '師資培訓、成為老師' },
-    stu: { q: '',       title: '木子李學員系統', label: '學員聯絡簿', sub: '上課紀錄、評估、學生資料' },
-    mv:  { q: '',       title: '木子李動作庫',   label: '動作庫', sub: '查動作、口令' },
+    stu: { q: '',       title: '木子李學員系統',   label: '學員聯絡簿', sub: '上課紀錄、評估、學生資料' },
+    mv:  { q: '',       title: '木子李動作庫',     label: '動作庫',     sub: '查動作、口令' },
+    px:  { q: '?p=px',  title: '木子李教育訓練',   label: '師資培訓',   sub: '教育訓練、成為老師' },
     sts: { q: '?stu=1', title: '木子李學員聯絡簿', app: 'stu' }
   };
-  var HUB = ['stu', 'mv', 'px'];
+  var TEACH = ['stu', 'mv', 'px'];
   var ID_RE = /^AKfyc[A-Za-z0-9_-]{20,120}$/;
 
   function store() { try { return window.localStorage; } catch (e) { return null; } }
@@ -66,20 +73,22 @@
     });
     return o;
   }
-  function hubIds(p) {
+  function allIds(p) {
     if (p.h !== '1') return null;
-    var o = {}, n = 0;
-    HUB.forEach(function (k) { if (ID_RE.test(p[k] || '')) { o[k] = p[k]; n++; } });
-    return n ? o : null;
+    var o = {};
+    if (ID_RE.test(p.stu || '')) o.stu = o.sts = p.stu;
+    if (ID_RE.test(p.mv || '')) o.mv = o.px = p.mv;
+    if (ID_RE.test(p.px || '')) o.px = p.px;
+    return (o.stu || o.mv) ? o : null;
   }
   function single(p) { return (p.a in APPS) && ID_RE.test(p.id || ''); }
 
   window.addEventListener('hashchange', function () { location.reload(); });
   var p = parse(location.hash);
-  if (!hubIds(p) && !single(p)) p = parse(get('wrap:last'));
-  if (!hubIds(p) && !single(p)) { document.getElementById('msg').hidden = false; return; }
+  if (!allIds(p) && !single(p)) p = parse(get('wrap:last'));
+  if (!allIds(p) && !single(p)) { document.getElementById('msg').hidden = false; return; }
 
-  var cur = '', curApp = '', f = null;
+  var curApp = '', f = null;
 
   function all(pre) {
     var d = {};
@@ -109,10 +118,14 @@
     }
   });
 
+  function close() {
+    if (f) { f.parentNode.removeChild(f); f = null; }
+    curApp = '';
+  }
   function open(key, id) {
     var conf = APPS[key];
-    if (f) { f.parentNode.removeChild(f); f = null; }
-    cur = key; curApp = conf.app || key;
+    close();
+    curApp = conf.app || key;
     document.title = conf.title;
     f = document.createElement('iframe');
     f.id = 'f';
@@ -122,7 +135,7 @@
     document.body.appendChild(f);
   }
 
-  var ids = hubIds(p);
+  var ids = allIds(p);
   if (!ids) {
     var h = '#a=' + p.a + '&id=' + p.id;
     put('wrap:last', h);
@@ -131,38 +144,49 @@
     return;
   }
 
-  var hh = '#h=1' + HUB.filter(function (k) { return ids[k]; }).map(function (k) { return '&' + k + '=' + ids[k]; }).join('');
+  var hh = '#h=1' + (ids.stu ? '&stu=' + ids.stu : '') + (ids.mv ? '&mv=' + ids.mv : '') + (ids.px && ids.px !== ids.mv ? '&px=' + ids.px : '');
   put('wrap:last', hh);
   if (location.hash !== hh) { try { history.replaceState(null, '', hh); } catch (e) {} }
 
+  var back = document.getElementById('back');
+  function show(cls) { close(); document.title = '木子李'; document.body.className = cls; }
+  function who() { put('wrap:role', ''); show('who'); }
+  function hub() { show('hub'); }
+  function student() {
+    put('wrap:role', 's');
+    document.body.className = 'bar';
+    back.textContent = '‹ 重新選身分';
+    document.getElementById('bt').textContent = '學員聯絡簿';
+    open('sts', ids.sts);
+  }
+  function app(k) {
+    document.body.className = 'bar';
+    back.textContent = '‹ 換 App';
+    document.getElementById('bt').textContent = APPS[k].title;
+    open(k, ids[k]);
+  }
+  function teacher() { put('wrap:role', 't'); hub(); }
+
   var hb = document.getElementById('hb');
-  HUB.forEach(function (k) {
+  TEACH.forEach(function (k) {
     if (!ids[k]) return;
     var b = document.createElement('button');
     b.type = 'button';
     b.textContent = APPS[k].label;
     var s = document.createElement('small'); s.textContent = APPS[k].sub; b.appendChild(s);
-    b.addEventListener('click', function () { go(k); });
+    b.addEventListener('click', function () { app(k); });
     hb.appendChild(b);
   });
+  document.getElementById('w-s').addEventListener('click', student);
+  document.getElementById('w-t').addEventListener('click', teacher);
+  document.getElementById('rechoose').addEventListener('click', who);
+  back.addEventListener('click', function () { if (get('wrap:role') === 's') who(); else hub(); });
+  if (!ids.sts) document.getElementById('w-s').style.display = 'none';
 
-  function go(k) {
-    put('wrap:hubapp', k);
-    document.body.className = 'bar';
-    document.getElementById('bt').textContent = APPS[k].title;
-    open(k, ids[k]);
-  }
-  function home() {
-    put('wrap:hubapp', '');
-    if (f) { f.parentNode.removeChild(f); f = null; }
-    cur = ''; curApp = '';
-    document.title = '木子李';
-    document.body.className = 'hub';
-  }
-  document.getElementById('home').addEventListener('click', home);
-
-  var last = get('wrap:hubapp');
-  if (last && ids[last]) go(last); else home();
+  var role = get('wrap:role');
+  if (role === 's' && ids.sts) student();
+  else if (role === 't') teacher();
+  else who();
 })();
 </script>
 </body>

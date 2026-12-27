@@ -17,6 +17,7 @@
   html, body { margin: 0; height: 100%; background: #f7f3ec; }
   body { font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; color: #3d2a1f; }
   #f { position: fixed; left: 0; right: 0; bottom: 0; top: 0; width: 100%; height: 100%; border: 0; display: block; background: #f7f3ec; }
+  #st { position: fixed; right: 6px; bottom: calc(4px + env(safe-area-inset-bottom)); z-index: 5; font-size: 10px; line-height: 1.4; padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,.75); color: #8a7363; pointer-events: none; }
   body.bar #f { top: calc(40px + env(safe-area-inset-top)); height: calc(100% - 40px - env(safe-area-inset-top)); }
   #msg { padding: 40px 24px; font-size: 17px; line-height: 1.7; text-align: center; }
   #bar { display: none; position: fixed; left: 0; right: 0; top: 0; height: 40px; padding-top: env(safe-area-inset-top);
@@ -37,6 +38,7 @@
 </head>
 <body>
 <div id="msg" hidden>請用老師給你的連結打開。</div>
+<div id="st"></div>
 <div id="bar"><button type="button" id="back">‹ 換 App</button><span id="bt"></span></div>
 <div class="pg" id="hub"><h1>木子李 老師專用</h1><p>點一個進去。第一次要登入，之後這支手機會記住。</p><div id="hb"></div>
 </div>
@@ -83,7 +85,17 @@
   if (!allIds(p) && !single(p)) p = parse(get('wrap:last'));
   if (!allIds(p) && !single(p)) { document.getElementById('msg').hidden = false; return; }
 
-  var curApp = '', curPre = '', f = null;
+  var curApp = '', curPre = '', f = null, linked = false;
+  // Small corner line so a screenshot shows which part of "remember me" works.
+  var VER = '1228a';
+  var MEMO = { px: 'px_dev', mv: 'mz_pw', stu: 'mz_keep' };
+  function status() {
+    var el = document.getElementById('st');
+    if (!el) return;
+    if (!curApp) { el.textContent = 'v' + VER; return; }
+    var k = MEMO[curApp], has = !!(k && get(curPre + k));
+    el.textContent = 'v' + VER + '・' + (linked ? '已連上' : '連線中') + '・' + (has ? '已記住' : '沒有記住');
+  }
 
   function all(pre) {
     var d = {};
@@ -115,19 +127,23 @@
     if (!m || typeof m !== 'object' || !curApp || m.app !== curApp) return;
     var pre = curPre;
     if (m.mz === 'ready') {
+      linked = true;
       ev.source.postMessage({ mz: 'keep', app: curApp, d: all(pre) }, ev.origin);
+      status();
     } else if (m.mz === 'save' && typeof m.k === 'string' && /^[A-Za-z0-9_]{1,40}$/.test(m.k)) {
       if (!ls) return;
       try {
         if (typeof m.v === 'string' && m.v !== '' && m.v.length < 4000) ls.setItem(pre + m.k, m.v);
         else ls.removeItem(pre + m.k);
       } catch (e) {}
+      status();
     }
   });
 
   function close() {
     if (f) { f.parentNode.removeChild(f); f = null; }
-    curApp = ''; curPre = '';
+    curApp = ''; curPre = ''; linked = false;
+    status();
   }
   function open(key, id) {
     var conf = APPS[key];
@@ -141,6 +157,7 @@
     f.allow = 'clipboard-write';
     f.src = 'https://script.google.com/macros/s/' + id + '/exec' + conf.q;
     document.body.appendChild(f);
+    status();
   }
 
   var ids = allIds(p);
@@ -180,6 +197,7 @@
 
   // The teacher QR always opens the three teacher apps; students use their own #a=sts QR.
   hub();
+  status();
 })();
 </script>
 </body>

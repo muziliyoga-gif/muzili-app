@@ -6,6 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="木子李">
 <meta name="theme-color" content="#3d2a1f">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -15,27 +16,47 @@
 <style>
   html, body { margin: 0; height: 100%; background: #f7f3ec; }
   body { font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; color: #3d2a1f; }
-  #f { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: #f7f3ec; }
+  #f { position: fixed; left: 0; right: 0; bottom: 0; top: 0; width: 100%; height: 100%; border: 0; display: block; background: #f7f3ec; }
+  body.bar #f { top: calc(40px + env(safe-area-inset-top)); height: calc(100% - 40px - env(safe-area-inset-top)); }
   #msg { padding: 40px 24px; font-size: 17px; line-height: 1.7; text-align: center; }
+  #bar { display: none; position: fixed; left: 0; right: 0; top: 0; height: 40px; padding-top: env(safe-area-inset-top);
+         background: #3d2a1f; color: #fff7ec; align-items: center; z-index: 2; }
+  body.bar #bar { display: flex; }
+  #bar button { appearance: none; border: 0; background: transparent; color: #fff7ec; font: inherit; font-size: 15px;
+                height: 40px; padding: 0 14px; cursor: pointer; }
+  #bar span { flex: 1; text-align: center; font-size: 15px; padding-right: 64px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #hub { display: none; padding: calc(48px + env(safe-area-inset-top)) 24px 32px; max-width: 420px; margin: 0 auto; }
+  body.hub #hub { display: block; }
+  #hub h1 { font-size: 24px; font-weight: 600; margin: 0 0 6px; letter-spacing: .08em; }
+  #hub p { margin: 0 0 24px; color: #8a7363; font-size: 14px; line-height: 1.6; }
+  #hub button { display: block; width: 100%; margin: 0 0 14px; padding: 20px 18px; border: 1px solid #e8dccb; border-radius: 14px;
+                background: #fff; color: #3d2a1f; font: inherit; font-size: 19px; text-align: left; cursor: pointer; }
+  #hub button small { display: block; margin-top: 4px; font-size: 13px; color: #8a7363; }
 </style>
 </head>
 <body>
 <div id="msg" hidden>請用老師給你的連結打開。</div>
+<div id="bar"><button type="button" id="home">‹ 換 App</button><span id="bt"></span></div>
+<div id="hub"><h1>木子李</h1><p>點一個進去。第一次要登入，之後這支手機會記住。</p><div id="hb"></div></div>
 <script>
 (function () {
   'use strict';
   // 這一頁只是外殼：把木子李的 App 包在裡面，讓手機記得登入。
   // 頁面裡沒有任何網址或資料，App 的網址只在書籤（#後面）。
+  // 單一 App：#a=px&id=…　老師入口（三個 App）：#h=1&stu=…&mv=…&px=…
   var APPS = {
-    px:  { q: '?p=px', title: '木子李教育訓練' },
-    stu: { q: '',      title: '木子李學員系統' },
-    sts: { q: '?stu=1', title: '木子李學員聯絡簿', app: 'stu' },
-    mv:  { q: '',      title: '木子李動作庫' }
+    px:  { q: '?p=px',  title: '木子李教育訓練', label: '教育訓練', sub: '師資培訓、成為老師' },
+    stu: { q: '',       title: '木子李學員系統', label: '學員聯絡簿', sub: '上課紀錄、評估、學生資料' },
+    mv:  { q: '',       title: '木子李動作庫',   label: '動作庫', sub: '查動作、口令' },
+    sts: { q: '?stu=1', title: '木子李學員聯絡簿', app: 'stu' }
   };
+  var HUB = ['stu', 'mv', 'px'];
   var ID_RE = /^AKfyc[A-Za-z0-9_-]{20,120}$/;
 
   function store() { try { return window.localStorage; } catch (e) { return null; } }
   var ls = store();
+  function get(k) { try { return ls ? ls.getItem(k) || '' : ''; } catch (e) { return ''; } }
+  function put(k, v) { try { if (ls) ls.setItem(k, v); } catch (e) {} }
 
   function parse(h) {
     var o = {};
@@ -45,24 +66,22 @@
     });
     return o;
   }
+  function hubIds(p) {
+    if (p.h !== '1') return null;
+    var o = {}, n = 0;
+    HUB.forEach(function (k) { if (ID_RE.test(p[k] || '')) { o[k] = p[k]; n++; } });
+    return n ? o : null;
+  }
+  function single(p) { return (p.a in APPS) && ID_RE.test(p.id || ''); }
 
+  window.addEventListener('hashchange', function () { location.reload(); });
   var p = parse(location.hash);
-  if (!(p.a in APPS) || !ID_RE.test(p.id || '')) {
-    p = parse(ls ? ls.getItem('wrap:last') || '' : '');
-  }
-  if (!(p.a in APPS) || !ID_RE.test(p.id || '')) {
-    document.getElementById('msg').hidden = false;
-    return;
-  }
+  if (!hubIds(p) && !single(p)) p = parse(get('wrap:last'));
+  if (!hubIds(p) && !single(p)) { document.getElementById('msg').hidden = false; return; }
 
-  var key = p.a, conf = APPS[key], app = conf.app || key;
-  var h = '#a=' + key + '&id=' + p.id;
-  if (ls) { try { ls.setItem('wrap:last', h); } catch (e) {} }
-  if (location.hash !== h) { try { history.replaceState(null, '', h); } catch (e) {} }
-  document.title = conf.title;
+  var cur = '', curApp = '', f = null;
 
-  var pre = app + ':';
-  function all() {
+  function all(pre) {
     var d = {};
     if (!ls) return d;
     for (var i = 0; i < ls.length; i++) {
@@ -73,13 +92,14 @@
   }
 
   window.addEventListener('message', function (ev) {
-    var m = ev.data, o = '';
-    try { o = new URL(ev.origin).hostname; } catch (e) { return; }
-    if (new URL(ev.origin).protocol !== 'https:') return;
-    if (!/\.googleusercontent\.com$/.test(o)) return;
-    if (!m || typeof m !== 'object' || m.app !== app) return;
+    var m = ev.data, u;
+    try { u = new URL(ev.origin); } catch (e) { return; }
+    if (u.protocol !== 'https:' || !/\.googleusercontent\.com$/.test(u.hostname)) return;
+    if (!f || ev.source !== f.contentWindow) return;
+    if (!m || typeof m !== 'object' || !curApp || m.app !== curApp) return;
+    var pre = curApp + ':';
     if (m.mz === 'ready') {
-      ev.source.postMessage({ mz: 'keep', app: app, d: all() }, ev.origin);
+      ev.source.postMessage({ mz: 'keep', app: curApp, d: all(pre) }, ev.origin);
     } else if (m.mz === 'save' && typeof m.k === 'string' && /^[A-Za-z0-9_]{1,40}$/.test(m.k)) {
       if (!ls) return;
       try {
@@ -89,12 +109,60 @@
     }
   });
 
-  var f = document.createElement('iframe');
-  f.id = 'f';
-  f.title = conf.title;
-  f.allow = 'clipboard-write';
-  f.src = 'https://script.google.com/macros/s/' + p.id + '/exec' + conf.q;
-  document.body.appendChild(f);
+  function open(key, id) {
+    var conf = APPS[key];
+    if (f) { f.parentNode.removeChild(f); f = null; }
+    cur = key; curApp = conf.app || key;
+    document.title = conf.title;
+    f = document.createElement('iframe');
+    f.id = 'f';
+    f.title = conf.title;
+    f.allow = 'clipboard-write';
+    f.src = 'https://script.google.com/macros/s/' + id + '/exec' + conf.q;
+    document.body.appendChild(f);
+  }
+
+  var ids = hubIds(p);
+  if (!ids) {
+    var h = '#a=' + p.a + '&id=' + p.id;
+    put('wrap:last', h);
+    if (location.hash !== h) { try { history.replaceState(null, '', h); } catch (e) {} }
+    open(p.a, p.id);
+    return;
+  }
+
+  var hh = '#h=1' + HUB.filter(function (k) { return ids[k]; }).map(function (k) { return '&' + k + '=' + ids[k]; }).join('');
+  put('wrap:last', hh);
+  if (location.hash !== hh) { try { history.replaceState(null, '', hh); } catch (e) {} }
+
+  var hb = document.getElementById('hb');
+  HUB.forEach(function (k) {
+    if (!ids[k]) return;
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = APPS[k].label;
+    var s = document.createElement('small'); s.textContent = APPS[k].sub; b.appendChild(s);
+    b.addEventListener('click', function () { go(k); });
+    hb.appendChild(b);
+  });
+
+  function go(k) {
+    put('wrap:hubapp', k);
+    document.body.className = 'bar';
+    document.getElementById('bt').textContent = APPS[k].title;
+    open(k, ids[k]);
+  }
+  function home() {
+    put('wrap:hubapp', '');
+    if (f) { f.parentNode.removeChild(f); f = null; }
+    cur = ''; curApp = '';
+    document.title = '木子李';
+    document.body.className = 'hub';
+  }
+  document.getElementById('home').addEventListener('click', home);
+
+  var last = get('wrap:hubapp');
+  if (last && ids[last]) go(last); else home();
 })();
 </script>
 </body>

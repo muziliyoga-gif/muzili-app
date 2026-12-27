@@ -88,7 +88,7 @@
   if (!allIds(p) && !single(p)) p = parse(get('wrap:last'));
   if (!allIds(p) && !single(p)) { document.getElementById('msg').hidden = false; return; }
 
-  var curApp = '', f = null;
+  var curApp = '', curPre = '', f = null;
 
   function all(pre) {
     var d = {};
@@ -100,13 +100,25 @@
     return d;
   }
 
+  // Apps Script puts the page two frames deep inside our iframe,
+  // so the sender is a child (or grandchild) of f, not f itself.
+  function fromApp(w) {
+    for (var i = 0; i < 5 && w; i++) {
+      if (w === f.contentWindow) return true;
+      var up;
+      try { up = w.parent; } catch (e) { return false; }
+      if (up === w) return false;
+      w = up;
+    }
+    return false;
+  }
   window.addEventListener('message', function (ev) {
     var m = ev.data, u;
     try { u = new URL(ev.origin); } catch (e) { return; }
     if (u.protocol !== 'https:' || !/\.googleusercontent\.com$/.test(u.hostname)) return;
-    if (!f || ev.source !== f.contentWindow) return;
+    if (!f || !fromApp(ev.source)) return;
     if (!m || typeof m !== 'object' || !curApp || m.app !== curApp) return;
-    var pre = curApp + ':';
+    var pre = curPre;
     if (m.mz === 'ready') {
       ev.source.postMessage({ mz: 'keep', app: curApp, d: all(pre) }, ev.origin);
     } else if (m.mz === 'save' && typeof m.k === 'string' && /^[A-Za-z0-9_]{1,40}$/.test(m.k)) {
@@ -120,12 +132,13 @@
 
   function close() {
     if (f) { f.parentNode.removeChild(f); f = null; }
-    curApp = '';
+    curApp = ''; curPre = '';
   }
   function open(key, id) {
     var conf = APPS[key];
     close();
     curApp = conf.app || key;
+    curPre = key + ':'; // students (sts) and teachers (stu) keep separate logins
     document.title = conf.title;
     f = document.createElement('iframe');
     f.id = 'f';

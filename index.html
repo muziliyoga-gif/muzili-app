@@ -85,7 +85,7 @@
   if (!allIds(p) && !single(p)) p = parse(get('wrap:last'));
   if (!allIds(p) && !single(p)) { document.getElementById('msg').hidden = false; return; }
 
-  var curApp = '', curPre = '', f = null, linked = false;
+  var curApp = '', curPre = '', curKey = '', f = null, linked = false;
   // Small corner line so a screenshot shows which part of "remember me" works.
   var VER = '1228a';
   var MEMO = { px: 'px_dev', mv: 'mz_pw', stu: 'mz_keep' };
@@ -140,6 +140,20 @@
     }
   });
 
+  // Backup for "remember me": also hand the app this phone's own revocable code in the URL
+  // (never a password), in case messages between frames get lost.
+  function extra() {
+    var q = '', dv, ac, k;
+    if (curApp === 'px') {
+      dv = get(curPre + 'px_dev'); ac = get(curPre + 'px_acct');
+      if (/^[0-9a-f-]{36}$/.test(dv) && /^[0-9A-Za-z._@-]{1,40}$/.test(ac)) q = 'dv=' + dv + '&ac=' + encodeURIComponent(ac);
+    } else if (curApp === 'mv') {
+      k = get(curPre + 'mz_pw');
+      if (/^dv\|09[0-9]{8}\|[0-9a-f-]{36}$/.test(k)) q = 'k=' + encodeURIComponent(k);
+    }
+    if (!q) return '';
+    return (APPS[curKey].q ? '&' : '?') + q;
+  }
   function close() {
     if (f) { f.parentNode.removeChild(f); f = null; }
     curApp = ''; curPre = ''; linked = false;
@@ -150,12 +164,13 @@
     close();
     curApp = conf.app || key;
     curPre = key + ':'; // students (sts) and teachers (stu) keep separate logins
+    curKey = key;
     document.title = conf.title;
     f = document.createElement('iframe');
     f.id = 'f';
     f.title = conf.title;
     f.allow = 'clipboard-write';
-    f.src = 'https://script.google.com/macros/s/' + id + '/exec' + conf.q;
+    f.src = 'https://script.google.com/macros/s/' + id + '/exec' + conf.q + extra();
     document.body.appendChild(f);
     status();
   }
